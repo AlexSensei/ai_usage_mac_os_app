@@ -1,0 +1,38 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+jobs:
+  build-and-release:
+    name: Build universal binary & publish release
+    runs-on: macos-14
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build Apple Silicon
+        run: swift build -c release --arch arm64
+
+      - name: Build Intel
+        run: swift build -c release --arch x86_64
+
+      - name: Create universal binary
+        run: |
+          lipo -create \
+            .build/arm64-apple-macosx/release/AIUsageMonitor \
+            .build/x86_64-apple-macosx/release/AIUsageMonitor \
+            -output AIUsageMonitor
+          chmod +x AIUsageMonitor
+          zip AIUsageMonitor-${{ github.ref_name }}-universal.zip AIUsageMonitor
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: AIUsageMonitor-${{ github.ref_name }}-universal.zip
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
